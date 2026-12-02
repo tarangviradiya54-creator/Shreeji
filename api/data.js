@@ -1,0 +1,10 @@
+const { setup, verify, send, method } = require('../lib/server');
+module.exports = async (req,res) => {
+  if (!method(req,res,['GET'])) return;
+  try {
+    verify(req); const sql = await setup();
+    const sales = await sql`SELECT id,date,time,name,price,qty,total FROM sales ORDER BY date,time`;
+    const expenses = await sql`SELECT id,date,time,name,amount FROM expenses ORDER BY date,time`;
+    return send(res,200,{sales,expenses});
+  } catch(e) { return send(res,401,{error:e.message || 'Could not load data'}); }
+};
