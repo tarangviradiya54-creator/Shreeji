@@ -141,7 +141,7 @@ footer{text-align:center;padding:26px 10px;margin-top:26px;background:var(--brow
 </div></section>
 <section id="pay"><h2>પેમેન્ટ (UPI QR)</h2>
 <div class="card" style="text-align:center;max-width:620px;margin:auto">
-<p class="sub">કાર્ટમાં એકથી વધુ વસ્તુ પસંદ કરો અને દરેક વસ્તુનો જથ્થો દાખલ કરો</p>
+<p class="sub">બધી વસ્તુઓ અહીં દેખાશે. + અને − દબાવીને દરેક વસ્તુનો જથ્થો પસંદ કરો</p>
 <div id="payOpts" style="display:grid;gap:10px;margin:14px 0;text-align:left"></div>
 <div class="bar" style="justify-content:space-between;align-items:center;margin:12px 0">
 <strong>કાર્ટનું કુલ</strong><strong class="total" id="payAmt">₹0</strong>
@@ -266,17 +266,12 @@ function delExp(id){ask("શું તમે આ ખર્ચ કાઢી ન�
 var UPI_ID="vekariyayash2441-2@okicici",UPI_NAME="Shreeji Khajur Dudh";
 var payCart={};
 function upiLink(amt){return "upi://pay?pa="+UPI_ID+"&pn="+encodeURIComponent(UPI_NAME)+"&am="+amt+"&cu=INR&tn="+encodeURIComponent("Shreeji Khajur Dudh")}
-function payQtyChange(i,v){
-  var q=parseInt(v,10);
-  if(!Number.isInteger(q)||q<1)q=1;
-  if(q>1000)q=1000;
-  payCart[i]=q;
-  var el=$("payQty"+i);if(el&&String(el.value)!==String(q))el.value=q;
-  payUpdate();
-}
-function payToggle(i,on){
-  if(on){if(!payCart[i])payCart[i]=1}
-  else{delete payCart[i]}
+function payStep(i,d){
+  var q=Math.max(0,Math.min(1000,(payCart[i]||0)+d));
+  if(q===0)delete payCart[i];else payCart[i]=q;
+  var qtyEl=$("payQty"+i),subEl=$("paySub"+i);
+  if(qtyEl)qtyEl.textContent=q;
+  if(subEl)subEl.textContent=rs(PRODUCTS[i].p*q);
   payUpdate();
 }
 function payUpdate(){
@@ -286,29 +281,24 @@ function payUpdate(){
     if(q>0){var line=p.p*q;total+=line;items.push(p.e+" "+p.n+" × "+q+" = "+rs(line))}
   });
   $("payAmt").textContent=rs(total);
-  $("payName").textContent=items.length?items.join("  |  "):"હજુ કોઈ વસ્તુ પસંદ કરી નથી";
+  $("payName").textContent=items.length?items.join("  |  "):"જથ્થો વધારવા માટે + દબાવો";
   if(total>0){
     var link=upiLink(total),qr=qrcode(0,"M");qr.addData(link);qr.make();
     $("payQr").innerHTML=qr.createImgTag(6,4);
     var im=$("payQr").firstChild;if(im){im.style.maxWidth="100%";im.style.height="auto";im.style.width="260px"}
     $("upiOpen").href=link;
   }else{
-    $("payQr").innerHTML='<div style="width:240px;padding:24px 8px;color:#555;line-height:1.4">વસ્તુ પસંદ કરો જેથી પેમેન્ટ QR બને</div>';
+    $("payQr").innerHTML='<div style="width:240px;padding:24px 8px;color:#555;line-height:1.4">જથ્થો પસંદ કરો જેથી પેમેન્ટ QR બને</div>';
     $("upiOpen").href="upi://pay?pa="+UPI_ID+"&pn="+encodeURIComponent(UPI_NAME)+"&cu=INR";
   }
 }
 function buildPay(){
+  payCart={};
   $("payOpts").innerHTML=PRODUCTS.map(function(p,i){
-    return '<div class="card" style="padding:10px 12px;margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+
-      '<label style="display:flex;align-items:center;gap:8px;flex:1;min-width:150px;margin:0"><input type="checkbox" id="payCheck'+i+'" onchange="payToggle('+i+',this.checked)" style="width:18px;height:18px">'+
-      '<span>'+p.e+' <strong>'+p.n+'</strong><small style="display:block;color:var(--muted)">'+rs(p.p)+' / નંગ</small></span></label>'+
-      '<div style="display:flex;align-items:center;gap:8px"><label for="payQty'+i+'" style="margin:0">જથ્થો</label>'+
-      '<input id="payQty'+i+'" type="number" min="1" max="1000" step="1" value="1" disabled oninput="payQtyChange('+i+',this.value)" style="width:76px;text-align:center"></div></div>';
+    return '<div class="card" style="padding:12px;margin:0;display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap">'+
+      '<div style="display:flex;align-items:center;gap:10px;flex:1;min-width:145px"><span style="font-size:26px">'+p.e+'</span><div><strong>'+p.n+'</strong><small style="display:block;color:var(--muted)">'+rs(p.p)+' / નંગ</small><small id="paySub'+i+'" style="display:block;color:var(--muted)">'+rs(0)+'</small></div></div>'+
+      '<div style="display:flex;align-items:center;gap:9px;flex-shrink:0"><button type="button" class="btn o" aria-label="ઘટાડો" onclick="payStep('+i+',-1)" style="min-width:38px;padding:8px 12px;font-size:20px">−</button><strong id="payQty'+i+'" style="min-width:22px;text-align:center;font-size:17px">0</strong><button type="button" class="btn g" aria-label="વધારો" onclick="payStep('+i+',1)" style="min-width:38px;padding:8px 12px;font-size:20px">+</button></div></div>';
   }).join("");
-  PRODUCTS.forEach(function(p,i){
-    var c=$("payCheck"+i),q=$("payQty"+i);
-    c.addEventListener("change",function(){q.disabled=!c.checked});
-  });
   payUpdate();
 }
 function buildMenu(){
