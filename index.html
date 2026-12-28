@@ -413,7 +413,7 @@ function addExp(){
 var expSelKey="";
 function fillExpSelect(){
   var s=$("rxSel"),seen={},names=[];
-  EXP_NAMES.concat(exps.map(function(x){return x.name})).forEach(function(n){n=String(n||"").trim();if(n&&!seen[n]){seen[n]=1;names.push(n)}});
+  EXP_NAMES.forEach(function(n){n=String(n||"").trim();if(n&&!seen[n]){seen[n]=1;names.push(n)}});
   var key=names.join("|");if(key===expSelKey)return;expSelKey=key;
   var cur=s.value;s.innerHTML="";
   function opt(v,t){var o=document.createElement("option");o.value=v;o.textContent=t;s.appendChild(o)}
