@@ -162,7 +162,12 @@ try{var _t=localStorage.getItem("shreeji_session")||"",_p=JSON.parse(atob(_t.spl
 <div class="card stat"><div class="lb">કુલ વેચાયેલ જથ્થો</div><div class="v" id="rQ">0</div></div>
 </div>
 <div class="tw"><table><thead><tr><th>વસ્તુનું નામ</th><th>જથ્થો</th><th>ભાવ</th><th>કુલ રકમ</th></tr></thead><tbody id="rBody"></tbody></table></div>
-<div class="tw"><table><thead><tr><th>ખર્ચનું નામ</th><th>રકમ</th></tr></thead><tbody id="rExp"></tbody></table></div>
+<div class="form noprint" style="margin-top:16px">
+<div><label>ખર્ચનું નામ</label><select id="rxSel"></select><input id="rxN" type="text" placeholder="નવું નામ લખો" style="display:none;margin-top:8px"></div>
+<div><label>ખર્ચની રકમ (₹)</label><input id="rxA" type="number" min="1" step="any" placeholder="0"></div>
+<div><button class="btn w" id="rxAdd">➕ આ તારીખમાં ખર્ચ ઉમેરો</button></div>
+</div>
+<div class="tw"><table><thead><tr><th>ખર્ચનું નામ</th><th>રકમ</th><th class="noprint">કાઢી નાખો</th></tr></thead><tbody id="rExp"></tbody></table></div>
 </div></section>
 <section id="total"><h2>કુલ સારાંશ (બધા દિવસ)</h2>
 <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
@@ -392,16 +397,33 @@ function renderReport(){
   $("rEditDate").textContent=show(d);h="";
   rs_.slice().reverse().forEach(function(s){h+="<tr><td>"+s.time+"</td><td>"+s.name+"</td><td>"+s.qty+"</td><td>"+rs(s.price)+"</td><td><b>"+rs(s.total)+'</b></td><td><button class="btn" style="padding:6px 12px;font-size:13px;margin-right:6px" onclick="editSale('+s.id+')">✏️ ફેરફાર</button> <button class="btn d" onclick="delSale('+s.id+')">🗑️ કાઢી નાખો</button></td></tr>'});
   $("rEditBody").innerHTML=h||'<tr><td colspan="6" class="empty">આ તારીખે કોઈ વેચાણ નથી</td></tr>';
-  $("rExp").innerHTML=re.map(function(x){return "<tr><td>"+x.name+"</td><td>"+rs(x.amount)+"</td></tr>"}).join("")||'<tr><td colspan="2" class="empty">આ તારીખે કોઈ ખર્ચ નથી</td></tr>'}
+  fillExpSelect();
+  $("rExp").innerHTML=re.map(function(x){return "<tr><td>"+x.name+"</td><td>"+rs(x.amount)+'</td><td class="noprint"><button class="btn d" onclick="delExp('+x.id+')">🗑️ કાઢી નાખો</button></td></tr>'}).join("")||'<tr><td colspan="3" class="empty">આ તારીખે કોઈ ખર્ચ નથી</td></tr>'}
 
-function addExp(){
-  var n=$("eName").value.trim(),a=parseFloat($("eAmt").value),d=$("eDate").value;
-  if(!n){toast("ખર્ચનું નામ લખો",1);return}
-  if(isNaN(a)||a<=0){toast("સાચી રકમ દાખલ કરો",1);return}
-  if(!d){toast("તારીખ પસંદ કરો",1);return}
-  if(tooFast())return;
+function addExpRec(n,a,d){
+  if(!n){toast("ખર્ચનું નામ લખો",1);return false}
+  if(isNaN(a)||a<=0){toast("સાચી રકમ દાખલ કરો",1);return false}
+  if(!d){toast("તારીખ પસંદ કરો",1);return false}
+  if(tooFast())return false;
   var rec={id:newId(exps),date:d,time:tstr(new Date()),name:n,amount:a};exps.push(rec);
-  save({e:[rec]});$("eName").value="";$("eAmt").value="";render();toast("✅ ખર્ચ ઉમેરાયો: "+n+" = "+rs(a))}
+  save({e:[rec]});render();toast("✅ ખર્ચ ઉમેરાયો: "+n+" = "+rs(a));return true}
+function addExp(){
+  if(addExpRec($("eName").value.trim(),parseFloat($("eAmt").value),$("eDate").value)){$("eName").value="";$("eAmt").value=""}}
+// Daily report: expense-name dropdown = fixed names + every name already used, plus "write a new name".
+var expSelKey="";
+function fillExpSelect(){
+  var s=$("rxSel"),seen={},names=[];
+  EXP_NAMES.concat(exps.map(function(x){return x.name})).forEach(function(n){n=String(n||"").trim();if(n&&!seen[n]){seen[n]=1;names.push(n)}});
+  var key=names.join("|");if(key===expSelKey)return;expSelKey=key;
+  var cur=s.value;s.innerHTML="";
+  function opt(v,t){var o=document.createElement("option");o.value=v;o.textContent=t;s.appendChild(o)}
+  opt("","— ખર્ચ પસંદ કરો —");names.forEach(function(n){opt(n,n)});opt("__new","✏️ નવું નામ લખો");
+  if(cur&&(seen[cur]||cur==="__new"))s.value=cur}
+function expSelChange(){var isNew=$("rxSel").value==="__new";$("rxN").style.display=isNew?"block":"none";if(isNew)$("rxN").focus()}
+// Daily report: add an expense straight into the report's selected date.
+function addReportExp(){
+  var sel=$("rxSel").value,n=sel==="__new"?$("rxN").value.trim():sel;
+  if(addExpRec(n,parseFloat($("rxA").value),$("rDate").value||today())){$("rxSel").value="";$("rxN").value="";$("rxA").value="";expSelChange()}}
 
 function dcell(d){return '="'+show(d)+'"'}
 function csvCell(v){if(typeof v==="string"&&v.indexOf('="')===0)return v;return '"'+String(v).replace(/"/g,'""')+'"'}
@@ -428,7 +450,7 @@ setInterval(function(){var d=today();if(d===bizDay)return;
 buildMenu();buildPay();entryTotal();
 $("sProd").onchange=entryTotal;$("sQty").oninput=entryTotal;
 $("sAdd").onclick=function(){if(addSale($("sProd").value,$("sQty").value,$("sDate").value)){$("sQty").value=1;entryTotal()}};
-$("eAdd").onclick=addExp;
+$("eAdd").onclick=addExp;$("rxAdd").onclick=addReportExp;$("rxSel").onchange=expSelChange;
 $("eDate").onchange=render;$("sDate").onchange=function(){if($("sDate").value)$("eDate").value=$("sDate").value;render()};
 $("eNo").onclick=closeEdit;$("eYes").onclick=saveEdit;
 $("eP").onchange=function(){var p=PRODUCTS.filter(function(x){return x.n===$("eP").value})[0];if(p)$("ePr").value=p.p};
