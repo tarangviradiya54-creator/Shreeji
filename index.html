@@ -149,7 +149,11 @@ try{var _t=localStorage.getItem("shreeji_session")||"",_p=JSON.parse(atob(_t.spl
 <div class="bar"><div><label>તારીખ પસંદ કરો</label><input id="rDate" type="date"></div>
 <button class="btn o noprint" id="rPrint">🖨️ રિપોર્ટ પ્રિન્ટ કરો</button>
 <button class="btn g noprint" id="rCsv">⬇️ CSV ડાઉનલોડ</button>
-<button class="btn noprint" id="rEdit" hidden>✏️ આ તારીખનું વેચાણ/ખર્ચ બદલો</button></div>
+<button class="btn noprint" id="rEdit">✏️ આ તારીખનું વેચાણ બદલો</button></div>
+<div id="rEditBox" class="noprint" hidden style="margin-bottom:16px">
+<h3 style="margin-bottom:6px">✏️ વેચાણમાં ફેરફાર — <span id="rEditDate"></span></h3>
+<div class="tw" style="margin-top:6px"><table><thead><tr><th>સમય</th><th>વસ્તુનું નામ</th><th>જથ્થો</th><th>ભાવ</th><th>કુલ રકમ</th><th>ફેરફાર / કાઢી નાખો</th></tr></thead><tbody id="rEditBody"></tbody></table></div>
+</div>
 <h3 style="margin-bottom:10px">શ્રીજી ખજુર દૂધ — રિપોર્ટ તારીખ: <span id="rTitle"></span></h3>
 <div class="grid g4">
 <div class="card stat"><div class="lb">કુલ વેચાણ</div><div class="v" id="rS">₹0</div></div>
@@ -385,6 +389,9 @@ function renderReport(){
   $("rTitle").textContent=show(d);$("rS").textContent=rs(S);$("rE").textContent=rs(E);$("rP").textContent=rs(S-E);$("rQ").textContent=sum(rs_,"qty");
   var h="";PRODUCTS.forEach(function(p){var l=rs_.filter(function(s){return s.name===p.n});h+="<tr><td>"+p.n+"</td><td>"+sum(l,"qty")+"</td><td>"+rs(p.p)+"</td><td><b>"+rs(sum(l,"total"))+"</b></td></tr>"});
   $("rBody").innerHTML=h;
+  $("rEditDate").textContent=show(d);h="";
+  rs_.slice().reverse().forEach(function(s){h+="<tr><td>"+s.time+"</td><td>"+s.name+"</td><td>"+s.qty+"</td><td>"+rs(s.price)+"</td><td><b>"+rs(s.total)+'</b></td><td><button class="btn" style="padding:6px 12px;font-size:13px;margin-right:6px" onclick="editSale('+s.id+')">✏️ ફેરફાર</button> <button class="btn d" onclick="delSale('+s.id+')">🗑️ કાઢી નાખો</button></td></tr>'});
+  $("rEditBody").innerHTML=h||'<tr><td colspan="6" class="empty">આ તારીખે કોઈ વેચાણ નથી</td></tr>';
   $("rExp").innerHTML=re.map(function(x){return "<tr><td>"+x.name+"</td><td>"+rs(x.amount)+"</td></tr>"}).join("")||'<tr><td colspan="2" class="empty">આ તારીખે કોઈ ખર્ચ નથી</td></tr>'}
 
 function addExp(){
@@ -425,7 +432,7 @@ $("eAdd").onclick=addExp;
 $("eDate").onchange=render;$("sDate").onchange=function(){if($("sDate").value)$("eDate").value=$("sDate").value;render()};
 $("eNo").onclick=closeEdit;$("eYes").onclick=saveEdit;
 $("eP").onchange=function(){var p=PRODUCTS.filter(function(x){return x.n===$("eP").value})[0];if(p)$("ePr").value=p.p};
-$("rEdit").onclick=function(){$("sDate").value=$("rDate").value;$("eDate").value=$("rDate").value;render();location.hash="#sales"};$("rDate").onchange=renderReport;
+$("rEdit").onclick=function(){var b=$("rEditBox"),open=b.hidden;b.hidden=!open;this.textContent=open?"✖ ફેરફાર બંધ કરો":"✏️ આ તારીખનું વેચાણ બદલો";renderReport();if(open)b.scrollIntoView({behavior:"smooth",block:"start"})};$("rDate").onchange=renderReport;
 $("mNo").onclick=closeAsk;$("mYes").onclick=function(){var f=pend;closeAsk();if(f)f()};
 $("rPrint").onclick=function(){window.print()};$("rCsv").onclick=downloadCsv;
 
