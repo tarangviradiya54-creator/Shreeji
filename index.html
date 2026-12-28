@@ -107,10 +107,7 @@ footer{text-align:center;padding:26px 10px;margin-top:26px;background:var(--brow
 <main class="wrap">
 <section id="dash"><h2>આજનું ડેશબોર્ડ</h2>
 <div class="grid g4">
-<div class="card stat"><div class="ic">💰</div><div class="lb">આજનું કુલ વેચાણ</div><div class="v" id="dSales">₹0</div></div>
-<div class="card stat"><div class="ic">🧺</div><div class="lb">આજનો કુલ ખર્ચ</div><div class="v" id="dExp">₹0</div></div>
-<div class="card stat profit" id="profitCard"><div class="ic">📈</div><div class="lb">આજનો કુલ નફો (વેચાણ − ખર્ચ)</div><div class="v" id="dProfit">₹0</div></div>
-<div class="card stat"><div class="ic">🥛</div><div class="lb">કુલ વેચાયેલી વસ્તુઓ</div><div class="v" id="dItems">0</div></div>
+<div class="card stat" style="max-width:320px"><div class="ic">🥛</div><div class="lb">કુલ વેચાયેલી વસ્તુઓ</div><div class="v" id="dItems">0</div></div>
 </div></section>
 
 <section id="menu"><h2>મેનુ</h2><div class="grid g3" id="menuBox"></div>
@@ -233,34 +230,68 @@ function wn(){try{var o=JSON.parse(window.name);return o&&o.sk?o:{sk:1}}catch(e)
 function sget(k){try{var v=localStorage.getItem(k);if(v!==null)return v}catch(e){}return wn()[k]||null}
 function sset(k,v){var ok=true;try{localStorage.setItem(k,v)}catch(e){ok=false}var o=wn();o[k]=v;try{window.name=JSON.stringify(o)}catch(e){}return ok}
 function load(k){try{return JSON.parse(sget(k))||[]}catch(e){return []}}
-async function save(){
+// Only new/changed records are sent; they stay in pendS/pendE until the server confirms,
+// so the 5-second refresh can never hide them and a failed save is retried automatically.
+var pendS={},pendE={},delS={},delE={},syncing=false,syncAgain=false,syncP=Promise.resolve(),dataGen=0,syncErrShown=false;
+function save(recs){
   if(!apiToken||!appRole){toast("પહેલા લોગિન કરો",1);return}
-  try{await api("/api/sync","POST",{sales:sales,exps:exps});}
-  catch(err){console.error(err);toast("Cloud માં સેવ કરવામાં સમસ્યા: "+err.message,1)}
-}
+  (recs&&recs.s||[]).forEach(function(r){pendS[r.id]=r});
+  (recs&&recs.e||[]).forEach(function(r){pendE[r.id]=r});
+  dataGen++;flush()}
+function vals(o){return Object.keys(o).map(function(k){return o[k]})}
+function hasPending(){return Object.keys(pendS).length>0||Object.keys(pendE).length>0}
+function flush(){
+  if(syncing){syncAgain=true;return syncP}
+  if(!apiToken||!hasPending())return Promise.resolve();
+  var ss=vals(pendS),ee=vals(pendE),snap={};
+  ss.forEach(function(r){snap["s"+r.id]=JSON.stringify(r)});ee.forEach(function(r){snap["e"+r.id]=JSON.stringify(r)});
+  syncing=true;
+  syncP=api("/api/sync","POST",{sales:ss,exps:ee}).then(function(){
+    ss.forEach(function(r){if(pendS[r.id]&&JSON.stringify(pendS[r.id])===snap["s"+r.id])delete pendS[r.id]});
+    ee.forEach(function(r){if(pendE[r.id]&&JSON.stringify(pendE[r.id])===snap["e"+r.id])delete pendE[r.id]});
+    syncErrShown=false;
+  },function(err){console.error(err);if(!syncErrShown){syncErrShown=true;toast("⚠️ Cloud માં સેવ બાકી છે, ઇન્ટરનેટ ચાલુ થતાં આપોઆપ સેવ થશે ("+err.message+")",1)}
+  }).then(function(){syncing=false;if(syncAgain){syncAgain=false;return flush()}});
+  return syncP}
+function mergeList(server,pend,del){
+  var seen={};
+  var out=server.filter(function(x){seen[x.id]=1;return !del[x.id]});
+  Object.keys(del).forEach(function(id){if(!seen[id])delete del[id]});
+  vals(pend).forEach(function(r){var i=-1;out.forEach(function(x,j){if(x.id===r.id)i=j});if(i>=0)out[i]=r;else out.push(r)});
+  return out.sort(function(a,b){return a.id-b.id})}
+window.addEventListener("beforeunload",function(e){if(hasPending()){e.preventDefault();e.returnValue=""}});
 function pad(n){return n<10?"0"+n:""+n}
 function dstr(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
 function tstr(d){return pad(d.getHours())+":"+pad(d.getMinutes())}
-function today(){return dstr(new Date())}
+// Business day changes at 12 noon, not midnight: sales after 12 at night still go to the previous date.
+function today(){return dstr(new Date(Date.now()-12*3600*1000))}
 function show(d){var a=d.split("-");return a[2]+"/"+a[1]+"/"+a[0]}
 function rs(n){return "₹"+Number(n).toLocaleString("en-IN",{maximumFractionDigits:2})}
 var tt;function toast(m,err){var t=$("toast");t.textContent=m;t.className="show"+(err?" err":"");clearTimeout(tt);tt=setTimeout(function(){t.className=""},2300)}
 function sum(a,f){return a.reduce(function(s,x){return s+x[f]},0)}
 function onDate(a,d){return a.filter(function(x){return x.date===d})}
 function uid(){return Date.now()+Math.floor(Math.random()*1000)}
+function newId(list){var used={},id;list.forEach(function(x){used[x.id]=1});do{id=uid()}while(used[id]);return id}
+var lastAdd=0;function tooFast(){var n=Date.now();if(n-lastAdd<700)return true;lastAdd=n;return false}
 
 function addSale(name,qty,date){
   if(date===""){toast("તારીખ પસંદ કરો",1);return false}
   qty=Number(qty);
   var p=PRODUCTS.filter(function(x){return x.n===name})[0];
   if(!p||!Number.isInteger(qty)||qty<1||qty>1000){toast("કૃપા કરીને સાચો જથ્થો દાખલ કરો",1);return false}
-  var now=new Date();
-  sales.push({id:uid(),date:date||dstr(now),time:tstr(now),name:p.n,price:p.p,qty:qty,total:p.p*qty});
-  save();render();toast("✅ વેચાણ ઉમેરાયું: "+p.n+" × "+qty+" = "+rs(p.p*qty));return true}
+  if(tooFast())return false;
+  var now=new Date(),rec={id:newId(sales),date:date||today(),time:tstr(now),name:p.n,price:p.p,qty:qty,total:p.p*qty};
+  sales.push(rec);
+  save({s:[rec]});render();toast("✅ વેચાણ ઉમેરાયું: "+p.n+" × "+qty+" = "+rs(p.p*qty));return true}
 var pend=null;
 function ask(m,cb,yes){$("mMsg").textContent=m;$("mYes").textContent=yes||"હા, કાઢી નાખો";pend=cb;$("modal").style.display="flex"}
 function closeAsk(){$("modal").style.display="none";pend=null}
-function delSale(id){ask("શું તમે આ વેચાણ કાઢી નાખવા માંગો છો?",async function(){try{await api("/api/sale?id="+encodeURIComponent(id),"DELETE");sales=sales.filter(function(x){return x.id!==id});render();toast("વેચાણ કાઢી નાખ્યું")}catch(e){toast("વેચાણ કાઢી શકાતું નથી: "+e.message,1)}})}
+function delSale(id){ask("શું તમે આ વેચાણ કાઢી નાખવા માંગો છો?",async function(){
+  var prev=pendS[id];delS[id]=1;dataGen++;delete pendS[id];
+  try{await syncP}catch(e){}
+  try{await api("/api/sale?id="+encodeURIComponent(id),"DELETE")}
+  catch(e){delete delS[id];if(prev)pendS[id]=prev;toast("વેચાણ કાઢી શકાતું નથી: "+e.message,1);return}
+  sales=sales.filter(function(x){return x.id!==id});dataGen++;render();toast("વેચાણ કાઢી નાખ્યું")})}
 var editing=null;
 function openEdit(){$("emodal").style.display="flex"}
 function closeEdit(){$("emodal").style.display="none";editing=null}
@@ -279,16 +310,26 @@ function saveEdit(){
     if(isNaN(pr)||pr<=0){toast("સાચો ભાવ દાખલ કરો",1);return}
     if(!d||!tm){toast("તારીખ અને સમય પસંદ કરો",1);return}
     var s=sales.filter(function(x){return x.id===editing.id})[0];
+    if(!s){toast("આ વેચાણ મળ્યું નથી",1);closeEdit();return}
     s.name=$("eP").value;s.qty=q;s.price=pr;s.total=pr*q;s.date=d;s.time=tm;
+    save({s:[s]});
   }else{
     var n=$("xN").value.trim(),a=Number($("xA").value),xd=$("xD").value;
     if(!n){toast("ખર્ચનું નામ લખો",1);return}
     if(isNaN(a)||a<=0){toast("સાચી રકમ દાખલ કરો",1);return}
     if(!xd){toast("તારીખ પસંદ કરો",1);return}
-    var x=exps.filter(function(e){return e.id===editing.id})[0];x.name=n;x.amount=a;x.date=xd;
+    var x=exps.filter(function(e){return e.id===editing.id})[0];
+    if(!x){toast("આ ખર્ચ મળ્યો નથી",1);closeEdit();return}
+    x.name=n;x.amount=a;x.date=xd;
+    save({e:[x]});
   }
-  save();closeEdit();render();toast("✅ ફેરફાર સેવ થયો")}
-function delExp(id){ask("શું તમે આ ખર્ચ કાઢી નાખવા માંગો છો?",async function(){try{await api("/api/expense?id="+encodeURIComponent(id),"DELETE");exps=exps.filter(function(x){return x.id!==id});render();toast("ખર્ચ કાઢી નાખ્યો")}catch(e){toast("ખર્ચ કાઢી શકાતો નથી: "+e.message,1)}})}
+  closeEdit();render();toast("✅ ફેરફાર સેવ થયો")}
+function delExp(id){ask("શું તમે આ ખર્ચ કાઢી નાખવા માંગો છો?",async function(){
+  var prev=pendE[id];delE[id]=1;dataGen++;delete pendE[id];
+  try{await syncP}catch(e){}
+  try{await api("/api/expense?id="+encodeURIComponent(id),"DELETE")}
+  catch(e){delete delE[id];if(prev)pendE[id]=prev;toast("ખર્ચ કાઢી શકાતો નથી: "+e.message,1);return}
+  exps=exps.filter(function(x){return x.id!==id});dataGen++;render();toast("ખર્ચ કાઢી નાખ્યો")})}
 
 
 var UPI_ID="vekariyayash2441-2@okicici",UPI_NAME="Shreeji Khajur Dudh";
@@ -351,18 +392,16 @@ function cartAdd(){
   var items=[],bad=false;PRODUCTS.forEach(function(p,i){var q=mq(i);if(q!==0){if(!Number.isInteger(q)||q<1||q>1000)bad=true;else items.push({p:p,q:q})}});
   if(bad){toast("કૃપા કરીને સાચો જથ્થો દાખલ કરો",1);return}
   if(!items.length){toast("પહેલા + દબાવીને વસ્તુ પસંદ કરો",1);return}
-  var now=new Date(),used={},amt=0;sales.forEach(function(s){used[s.id]=1});
-  items.forEach(function(x){var id;do{id=uid()}while(used[id]);used[id]=1;amt+=x.p.p*x.q;
-    sales.push({id:id,date:dstr(now),time:tstr(now),name:x.p.n,price:x.p.p,qty:x.q,total:x.p.p*x.q})});
-  save();render();cartClear();toast("✅ વેચાણ ઉમેરાયું: "+items.length+" વસ્તુ = "+rs(amt))}
+  if(tooFast())return;
+  var now=new Date(),d=today(),amt=0,recs=[];
+  items.forEach(function(x){var rec={id:newId(sales),date:d,time:tstr(now),name:x.p.n,price:x.p.p,qty:x.q,total:x.p.p*x.q};amt+=rec.total;sales.push(rec);recs.push(rec)});
+  save({s:recs});render();cartClear();toast("✅ વેચાણ ઉમેરાયું: "+items.length+" વસ્તુ = "+rs(amt))}
 function entryTotal(){var p=PRODUCTS.filter(function(x){return x.n===$("sProd").value})[0],q=parseInt($("sQty").value,10);$("sTotal").textContent=rs(p&&q>0?p.p*q:0)}
 
 function render(){
-  var t=today(),ts=onDate(sales,t),te=onDate(exps,t);
-  var S=sum(ts,"total"),E=sum(te,"amount"),P=S-E;
-  $("dSales").textContent=rs(S);$("dExp").textContent=rs(E);$("dProfit").textContent=rs(P);$("dItems").textContent=sum(ts,"qty");
+  var t=today(),ts=onDate(sales,t);
+  $("dItems").textContent=sum(ts,"qty");
   var TR=sum(sales,"total"),TE=sum(exps,"amount");$("tRev").textContent=rs(TR);$("tExp").textContent=rs(TE);$("tProfit").textContent=rs(TR-TE);$("tPCard").className="card stat "+(TR-TE<0?"loss":"profit");
-  $("profitCard").className="card stat "+(P<0?"loss":"profit");
   var sl=onDate(sales,$("sDate").value||t);var h="";sl.slice().reverse().forEach(function(s){h+="<tr><td>"+s.time+"</td><td>"+s.name+"</td><td>"+s.qty+"</td><td>"+rs(s.price)+"</td><td><b>"+rs(s.total)+'</b></td><td><button class="btn" style="padding:6px 12px;font-size:13px;margin-right:6px" onclick="editSale('+s.id+')">✏️ ફેરફાર</button> <button class="btn d" onclick="delSale('+s.id+')">🗑️ કાઢી નાખો</button></td></tr>'});
   $("sBody").innerHTML=h||'<tr><td colspan="6" class="empty">આ તારીખે કોઈ વેચાણ નથી</td></tr>';
   $("sfQty").textContent=sum(sl,"qty");$("sfAmt").textContent=rs(sum(sl,"total"));$("sDayTot").textContent=rs(sum(sl,"total"))+" ("+sum(sl,"qty")+" વસ્તુ)";
@@ -385,8 +424,9 @@ function addExp(){
   if(!n){toast("ખર્ચનું નામ લખો",1);return}
   if(isNaN(a)||a<=0){toast("સાચી રકમ દાખલ કરો",1);return}
   if(!d){toast("તારીખ પસંદ કરો",1);return}
-  exps.push({id:uid(),date:d,time:tstr(new Date()),name:n,amount:a});
-  save();$("eName").value="";$("eAmt").value="";render();toast("✅ ખર્ચ ઉમેરાયો: "+n+" = "+rs(a))}
+  if(tooFast())return;
+  var rec={id:newId(exps),date:d,time:tstr(new Date()),name:n,amount:a};exps.push(rec);
+  save({e:[rec]});$("eName").value="";$("eAmt").value="";render();toast("✅ ખર્ચ ઉમેરાયો: "+n+" = "+rs(a))}
 
 function dcell(d){return '="'+show(d)+'"'}
 function csvCell(v){if(typeof v==="string"&&v.indexOf('="')===0)return v;return '"'+String(v).replace(/"/g,'""')+'"'}
@@ -403,8 +443,13 @@ function downloadCsv(){
   var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="shreeji-report-"+show(d).replace(/\//g,"-")+".csv";
   document.body.appendChild(a);a.click();a.remove();toast("✅ CSV ડાઉનલોડ થઈ રહી છે")}
 
-$("todayTxt").textContent=show(today());
-$("sDate").value=today();$("eDate").value=today();$("rDate").value=today();
+var bizDay=today();
+$("todayTxt").textContent=show(bizDay);
+$("sDate").value=bizDay;$("eDate").value=bizDay;$("rDate").value=bizDay;
+// At 12 noon move the date boxes that still show the old day to the new day.
+setInterval(function(){var d=today();if(d===bizDay)return;
+  ["sDate","eDate","rDate"].forEach(function(id){if($(id).value===bizDay)$(id).value=d});
+  bizDay=d;$("todayTxt").textContent=show(d);render()},30000);
 buildMenu();buildPay();entryTotal();
 $("sProd").onchange=entryTotal;$("sQty").oninput=entryTotal;
 $("sAdd").onclick=function(){if(addSale($("sProd").value,$("sQty").value,$("sDate").value)){$("sQty").value=1;entryTotal()}};
@@ -441,13 +486,20 @@ function setLock(m,msg){
 }
 function startPoll(){
   if(window.shreejiPoll)clearInterval(window.shreejiPoll);
-  window.shreejiPoll=setInterval(function(){if(apiToken)loadCloudData().catch(function(e){console.error(e);if(e.status===401)logout("⚠️ સેશન પૂરું થયું, ફરી લોગિન કરો")})},5000)}
+  window.shreejiPoll=setInterval(function(){
+    if(!apiToken||loading)return;
+    flush();
+    loadCloudData().catch(function(e){console.error(e);if(e.status===401)logout("⚠️ સેશન પૂરું થયું, ફરી લોગિન કરો")})},5000)}
 function logout(msg){if(window.shreejiPoll)clearInterval(window.shreejiPoll);apiToken="";appRole=null;lsDel("shreeji_session");document.body.classList.add("locked");setLock("login",msg)}
 function unlock(){document.body.classList.remove("locked");$("lock").style.display="none";$("chgPw").style.display=appRole==="owner"?"block":"none"}
+var loading=false;
 async function loadCloudData(){
-  var data=await api("/api/data","GET");
-  sales=(data.sales||[]).map(function(x){return {id:Number(x.id),date:String(x.date),time:x.time,name:x.name,price:Number(x.price),qty:Number(x.qty),total:Number(x.total)}});
-  exps=(data.expenses||[]).map(function(x){return {id:Number(x.id),date:String(x.date),time:x.time,name:x.name,amount:Number(x.amount)}});
+  var gen=dataGen,data;loading=true;
+  try{data=await api("/api/data","GET")}finally{loading=false}
+  if(gen!==dataGen)return; // something was added/changed meanwhile: this copy is old, the next refresh gets the new one
+  var ss=(data.sales||[]).map(function(x){return {id:Number(x.id),date:String(x.date),time:x.time,name:x.name,price:Number(x.price),qty:Number(x.qty),total:Number(x.total)}});
+  var ee=(data.expenses||[]).map(function(x){return {id:Number(x.id),date:String(x.date),time:x.time,name:x.name,amount:Number(x.amount)}});
+  sales=mergeList(ss,pendS,delS);exps=mergeList(ee,pendE,delE);
   render();
 }
 async function lockGo(){
