@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>શ્રીજી ખજુર દૂધ</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9a1c16"/>
+      <stop offset="1" stop-color="#4a1a0d"/>
+    </linearGradient>
+    <linearGradient id="milk" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fffaf0"/>
+      <stop offset="1" stop-color="#f3dfb3"/>
+    </linearGradient>
+    <linearGradient id="date" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#b5652a"/>
+      <stop offset="1" stop-color="#5a2410"/>
+    </linearGradient>
+    <clipPath id="glass">
+      <path d="M170 168 H342 L322 400 Q320 418 302 418 H210 Q192 418 190 400 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- badge -->
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <circle cx="256" cy="268" r="206" fill="none" stroke="#e8a935" stroke-width="12"/>
+  <circle cx="256" cy="268" r="186" fill="none" stroke="#e8a935" stroke-width="3" stroke-dasharray="2 14" stroke-linecap="round" opacity=".8"/>
+
+  <!-- glass of milk -->
+  <g clip-path="url(#glass)">
+    <rect x="160" y="160" width="200" height="270" fill="#ffffff" opacity=".22"/>
+    <path d="M150 236 Q190 216 226 236 T300 236 T370 236 V430 H150 Z" fill="url(#milk)"/>
+    <rect x="190" y="250" width="16" height="140" rx="8" fill="#ffffff" opacity=".7"/>
+  </g>
+  <path d="M170 168 H342 L322 400 Q320 418 302 418 H210 Q192 418 190 400 Z" fill="none" stroke="#fffaf0" stroke-width="10" stroke-linejoin="round"/>
+
+  <!-- khajur (date) resting on the rim -->
+  <g transform="rotate(-32 338 150)">
+    <ellipse cx="338" cy="150" rx="40" ry="66" fill="url(#date)" stroke="#3a150a" stroke-width="5"/>
+    <path d="M326 104 Q316 150 328 196" fill="none" stroke="#e8a935" stroke-width="6" stroke-linecap="round" opacity=".75"/>
+    <path d="M338 84 q4 -18 18 -24" fill="none" stroke="#4a8a2b" stroke-width="8" stroke-linecap="round"/>
+  </g>
+
+  <!-- second date inside the milk -->
+  <ellipse cx="282" cy="330" rx="24" ry="38" transform="rotate(24 282 330)" fill="url(#date)" stroke="#3a150a" stroke-width="4"/>
+
+  <!-- sparkle -->
+  <path d="M146 120 l8 22 22 8 -22 8 -8 22 -8 -22 -22 -8 22 -8 z" fill="#ffd77a"/>
+</svg>
