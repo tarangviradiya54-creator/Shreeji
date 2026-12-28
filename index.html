@@ -387,8 +387,8 @@ function renderReport(){
   var d=$("rDate").value||today(),rs_=onDate(sales,d),re=onDate(exps,d);
   var S=sum(rs_,"total"),E=sum(re,"amount");
   $("rTitle").textContent=show(d);$("rS").textContent=rs(S);$("rE").textContent=rs(E);$("rP").textContent=rs(S-E);$("rQ").textContent=sum(rs_,"qty");
-  var h="";PRODUCTS.forEach(function(p){var l=rs_.filter(function(s){return s.name===p.n});h+="<tr><td>"+p.n+"</td><td>"+sum(l,"qty")+"</td><td>"+rs(p.p)+"</td><td><b>"+rs(sum(l,"total"))+"</b></td></tr>"});
-  $("rBody").innerHTML=h;
+  var h="";PRODUCTS.forEach(function(p){var l=rs_.filter(function(s){return s.name===p.n});if(!sum(l,"qty"))return;h+="<tr><td>"+p.n+"</td><td>"+sum(l,"qty")+"</td><td>"+rs(p.p)+"</td><td><b>"+rs(sum(l,"total"))+"</b></td></tr>"});
+  $("rBody").innerHTML=h||'<tr><td colspan="4" class="empty">આ તારીખે કોઈ વેચાણ નથી</td></tr>';
   $("rEditDate").textContent=show(d);h="";
   rs_.slice().reverse().forEach(function(s){h+="<tr><td>"+s.time+"</td><td>"+s.name+"</td><td>"+s.qty+"</td><td>"+rs(s.price)+"</td><td><b>"+rs(s.total)+'</b></td><td><button class="btn" style="padding:6px 12px;font-size:13px;margin-right:6px" onclick="editSale('+s.id+')">✏️ ફેરફાર</button> <button class="btn d" onclick="delSale('+s.id+')">🗑️ કાઢી નાખો</button></td></tr>'});
   $("rEditBody").innerHTML=h||'<tr><td colspan="6" class="empty">આ તારીખે કોઈ વેચાણ નથી</td></tr>';
@@ -410,7 +410,7 @@ function downloadCsv(){
   rows.push(["Shreeji Khajur Dudh - Daily Report"]);rows.push(["Date",dcell(d)]);rows.push([]);
   rows.push(["Total Sales",S]);rows.push(["Total Expenses",E]);rows.push(["Net Profit",S-E]);rows.push(["Total Quantity",sum(ss,"qty")]);rows.push([]);
   rows.push(["Product","Quantity","Price","Total"]);
-  PRODUCTS.forEach(function(p){var l=ss.filter(function(s){return s.name===p.n});rows.push([p.n,sum(l,"qty"),p.p,sum(l,"total")])});rows.push([]);
+  PRODUCTS.forEach(function(p){var l=ss.filter(function(s){return s.name===p.n});if(sum(l,"qty"))rows.push([p.n,sum(l,"qty"),p.p,sum(l,"total")])});rows.push([]);
   rows.push(["Date","Sales Time","Product","Quantity","Price","Total"]);
   ss.forEach(function(s){rows.push([dcell(s.date),s.time,s.name,s.qty,s.price,s.total])});rows.push([]);
   rows.push(["Date","Expense","Amount"]);ee.forEach(function(x){rows.push([dcell(x.date),x.name,x.amount])});
